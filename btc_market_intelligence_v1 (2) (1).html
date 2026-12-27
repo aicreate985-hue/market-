@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC Market Intelligence — V13</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--panel2:#18233a;--line:#263550;--text:#e8eefc;--muted:#93a4c2;--green:#31d0a0;--red:#ff6b7d;--yellow:#f5c66a;--blue:#7ca9ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1020,#101a2d);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 12px}.sub{color:var(--muted);font-size:12px}.wrap{max-width:1250px;margin:auto;padding:16px}.status{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:99px;padding:5px 9px;color:var(--muted);font-size:11px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:5px}.dot.on{background:var(--green)}.dot.off{background:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}.panel{background:rgba(18,26,45,.94);border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}.metric{font-size:23px;font-weight:700;letter-spacing:-.5px;margin-top:5px}.muted{color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}.blue{color:var(--blue)}.two{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:12px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}.barrow{display:grid;grid-template-columns:65px 1fr 80px;gap:8px;align-items:center;margin:8px 0;font-size:12px}.bar{height:9px;background:#27344d;border-radius:8px;overflow:hidden}.bar>i{display:block;height:100%;border-radius:8px}.table{width:100%;border-collapse:collapse;font-size:12px}.table td,.table th{padding:7px 4px;border-bottom:1px solid #263550;text-align:right}.table td:first-child,.table th:first-child{text-align:left}.table th{color:var(--muted);font-weight:500}.signal{font-size:18px;font-weight:700;margin:3px 0 7px}.module{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #263550}.module:last-child{border:0}.tag{font-size:10px;padding:3px 7px;border-radius:20px;background:#25324a;color:var(--muted);white-space:nowrap}.tag.live{color:var(--green);background:#12392f}.tag.pending{color:var(--yellow);background:#40351c}button{border:1px solid var(--line);background:#1b2a45;color:var(--text);padding:9px 12px;border-radius:8px;font-weight:600;cursor:pointer}button:hover{filter:brightness(1.2)}button.long{background:#124737;border-color:#1d795d}button.short{background:#4a202b;border-color:#8d3446}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap}.notice{border-left:3px solid var(--yellow);padding:9px 11px;background:#282519;color:#d9c99f;border-radius:5px;font-size:12px;margin-top:10px}.foot{color:var(--muted);font-size:11px;padding:16px 2px}.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.small{font-size:11px}.paperstat{display:flex;justify-content:space-between;padding:6px 0}.chart{height:130px;width:100%;display:block}.empty{color:var(--muted);font-size:12px;padding:18px 0;text-align:center}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.three{grid-template-columns:1fr}}
+@media(max-width:420px){header{padding:14px}.wrap{padding:10px}.grid{gap:8px}.panel{padding:11px}.metric{font-size:19px}}
+</style></head>
+<body>
+<header><div><h1>₿ BTC Market Intelligence</h1><div class="sub">V13 · Multi-factor intelligence + opportunity ranking · Paper trading only</div></div><div class="status"><span class="pill"><i id="binDot" class="dot"></i>Binance</span><span class="pill"><i id="byDot" class="dot"></i>Bybit</span><span class="pill" id="clock">Connecting…</span></div></header>
+<main class="wrap">
+<div class="grid">
+ <section class="panel"><div class="muted small">BTC price · Binance USDⓈ-M</div><div class="metric mono" id="price">—</div><div class="sub" id="priceSub">Waiting for trade feed</div></section>
+ <section class="panel"><div class="muted small">Binance–Bybit difference</div><div class="metric mono" id="spread">—</div><div class="sub" id="spreadSub">Cross-exchange price gap</div></section>
+ <section class="panel"><div class="muted small">Trade flow · rolling CVD</div><div class="metric mono" id="cvd">0.00</div><div class="sub" id="cvdSub">Buy volume − sell volume (BTC)</div></section>
+ <section class="panel"><div class="muted small">Order-book imbalance · top 20/50</div><div class="metric mono" id="imbalance">—</div><div class="sub" id="imbSub">Bid depth vs ask depth</div></section>
+</div>
+<div class="two">
+ <section class="panel"><h2>Live order-book depth</h2><div class="sub">Approximate visible notional near the market. Not hidden orders or stop-losses.</div><div style="margin-top:15px"><div class="barrow"><span class="green">Bids</span><div class="bar"><i id="bidBar" style="width:0;background:var(--green)"></i></div><span id="bidDepth" class="mono">—</span></div><div class="barrow"><span class="red">Asks</span><div class="bar"><i id="askBar" style="width:0;background:var(--red)"></i></div><span id="askDepth" class="mono">—</span></div></div><div class="sub" id="bookSource">Waiting for Bybit order book…</div></section>
+ <section class="panel"><h2>Trade-flow pressure</h2><div class="signal" id="flowSignal">Waiting for trades</div><div class="sub" id="flowExplain">The dashboard compares aggressive buyer and seller volume from public trade feeds.</div><div style="margin-top:14px"><div class="barrow"><span class="green">Buy</span><div class="bar"><i id="buyBar" style="width:0;background:var(--green)"></i></div><span id="buyVol" class="mono">0 BTC</span></div><div class="barrow"><span class="red">Sell</span><div class="bar"><i id="sellBar" style="width:0;background:var(--red)"></i></div><span id="sellVol" class="mono">0 BTC</span></div></div></section>
+</div>
+<div class="grid">
+ <section class="panel"><div class="muted small">Binance open interest</div><div class="metric mono" id="binOI">—</div><div class="sub" id="binOISub">Waiting for derivatives data</div></section>
+ <section class="panel"><div class="muted small">Bybit open interest</div><div class="metric mono" id="byOI">—</div><div class="sub" id="byOISub">Waiting for derivatives data</div></section>
+ <section class="panel"><div class="muted small">Funding rate · Binance / Bybit</div><div class="metric mono" id="funding">—</div><div class="sub" id="fundingSub">Positive generally means longs pay shorts</div></section>
+ <section class="panel"><div class="muted small">Long / short account ratio</div><div class="metric mono" id="lsRatio">—</div><div class="sub" id="lsSub">Binance global accounts</div></section>
+</div>
+<div class="two">
+ <section class="panel"><h2>Liquidation monitor · BTCUSDT</h2><div class="grid" style="grid-template-columns:1fr 1fr;margin:0"><div><div class="muted small">Long liquidations</div><div class="metric mono red" id="longLiq">$0</div></div><div><div class="muted small">Short liquidations</div><div class="metric mono green" id="shortLiq">$0</div></div></div><div class="sub" id="liqSub">Listening for public liquidation events. Only events received while this page is open are counted.</div></section>
+ <section class="panel"><h2>Derivatives interpretation</h2><div class="signal yellow" id="derivSignal">Collecting derivatives data</div><div class="sub" id="derivExplain">Open interest, funding, positioning and liquidations will be compared. No single metric is a trade signal.</div><div class="notice">Open interest is shown in contracts/coin units as returned by each exchange. Funding and long/short ratio are exchange-specific, not a complete view of the market.</div></section>
+</div>
+<div class="two">
+ <section class="panel"><h2>Macro dashboard · US rates, yields, inflation expectations & dollar</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+   <div><div class="muted small">Fed funds rate</div><div class="metric mono" id="macroFed">—</div><div class="sub" id="macroFedDate">FRED · FEDFUNDS</div></div>
+   <div><div class="muted small">US 10-year Treasury yield</div><div class="metric mono" id="macro10y">—</div><div class="sub" id="macro10yDate">FRED · DGS10</div></div>
+   <div><div class="muted small">10-year breakeven inflation</div><div class="metric mono" id="macroInfl">—</div><div class="sub" id="macroInflDate">FRED · T10YIE</div></div>
+   <div><div class="muted small">Trade-weighted US dollar</div><div class="metric mono" id="macroUsd">—</div><div class="sub" id="macroUsdDate">FRED · DTWEXBGS</div></div>
+  </div>
+  <div class="signal yellow" id="macroRead">Waiting for macro observations</div>
+  <div class="sub" id="macroExplain">Macro data updates at its own publication frequency; these are not tick-by-tick market feeds.</div>
+  <div class="sub" style="margin-top:8px"><a href="https://fred.stlouisfed.org/series/FEDFUNDS" target="_blank" rel="noopener">Fed funds</a> · <a href="https://fred.stlouisfed.org/series/DGS10" target="_blank" rel="noopener">10Y yield</a> · <a href="https://fred.stlouisfed.org/series/T10YIE" target="_blank" rel="noopener">Breakeven inflation</a> · <a href="https://fred.stlouisfed.org/series/DTWEXBGS" target="_blank" rel="noopener">Broad dollar index</a> · <a href="https://www.investing.com/economic-calendar/" target="_blank" rel="noopener">Economic calendar</a></div>
+  <div class="notice">These are US macro context indicators, not direct BTC buy/sell signals. Values may be delayed, revised or unavailable on holidays. No missing value is estimated.</div>
+ </section>
+ <section class="panel"><h2>Macro interpretation guide</h2>
+  <div class="module"><span>Yields rising</span><span class="tag">Can tighten conditions</span></div>
+  <div class="module"><span>Dollar strengthening</span><span class="tag">Can pressure risk assets</span></div>
+  <div class="module"><span>Inflation expectations rising</span><span class="tag">Policy outlook may shift</span></div>
+  <div class="module"><span>Fed rate expectations easing</span><span class="tag">May support risk appetite</span></div>
+  <div class="notice">Relationships are regime-dependent. Compare the direction and surprise versus expectations; do not assume any one macro move dictates Bitcoin's next move.</div>
+ </section>
+</div>
+<div class="two">
+ <section class="panel"><h2>Institutional activity · US spot BTC ETFs</h2><div class="metric mono" id="etfFlow">—</div><div class="sub" id="etfDate">Loading latest reported daily net flow…</div><div class="module"><span>5-session net flow</span><b class="mono" id="etf5d">—</b></div><div class="module"><span>20-session net flow</span><b class="mono" id="etf20d">—</b></div><div class="notice">ETF flows are daily, not live intraday. Latest row may be incomplete; only use a source-labelled settled session. ETF flows do not reveal every institution's trades or hedges.</div><div class="sub" style="margin-top:8px"><a href="https://farside.co.uk/btc/" target="_blank" rel="noopener">Farside ETF data</a> · <a href="https://www.tftc.io/bitcoin-etf-flows/methodology" target="_blank" rel="noopener">Flow methodology</a></div></section>
+ <section class="panel"><h2>CME positioning + large on-chain transfers</h2><div class="module"><span>CFTC Commitments of Traders</span><span class="tag pending">Weekly report</span></div><div class="sub">CME Bitcoin futures trader categories can provide a slower view of leveraged funds and asset managers. Tuesday positions are generally published Friday; not intraday positioning.</div><div class="module" style="margin-top:10px"><span>Recent unconfirmed BTC transactions</span><b class="mono" id="mempoolStatus">Loading…</b></div><div id="mempoolList" class="sub">Public mempool activity is not proof of a whale, institution, exchange transfer or trade.</div><div class="sub" style="margin-top:8px"><a href="https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm" target="_blank" rel="noopener">Official CFTC COT reports</a> · <a href="https://mempool.space/" target="_blank" rel="noopener">mempool.space explorer</a> · <a href="https://bitbo.io/treasuries/" target="_blank" rel="noopener">Bitcoin treasury tracker</a></div></section>
+</div>
+<div class="two">
+ <section class="panel"><h2>On-chain network intelligence · mempool.space</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+   <div><div class="muted small">Unconfirmed transactions</div><div class="metric mono" id="chainTxCount">—</div><div class="sub">Current public mempool</div></div>
+   <div><div class="muted small">Mempool size</div><div class="metric mono" id="chainMempoolSize">—</div><div class="sub">Virtual bytes</div></div>
+   <div><div class="muted small">Network hashrate</div><div class="metric mono" id="chainHashrate">—</div><div class="sub">Estimated 1-day average</div></div>
+   <div><div class="muted small">Latest block height</div><div class="metric mono" id="chainBlockHeight">—</div><div class="sub">Bitcoin chain tip</div></div>
+  </div>
+  <div class="module"><span>Recommended high-priority fee</span><b class="mono" id="chainFee">—</b></div>
+  <div class="signal yellow" id="chainRead">Loading on-chain observations</div>
+  <div class="sub" id="chainExplain">Network activity describes Bitcoin settlement demand and mining conditions. It does not identify buyer or seller intent.</div>
+  <div class="sub" style="margin-top:8px"><a href="https://mempool.space/" target="_blank" rel="noopener">Open mempool.space explorer</a> · <a href="https://bitcoin.org/en/" target="_blank" rel="noopener">Bitcoin network overview</a></div>
+  <div class="notice">Public mempool transactions are unconfirmed. Transaction size/value alone cannot identify a whale, exchange deposit, institutional trade or direction. Hashrate is an estimate and may be revised.</div>
+ </section>
+ <section class="panel"><h2>On-chain interpretation guide</h2>
+  <div class="module"><span>Mempool + fees rising</span><span class="tag">More block-space demand</span></div>
+  <div class="module"><span>Hashrate rising</span><span class="tag">More estimated compute</span></div>
+  <div class="module"><span>Large unconfirmed transfer</span><span class="tag">Not a trade signal</span></div>
+  <div class="module"><span>Exchange inflows / outflows</span><span class="tag pending">Requires labelled data</span></div>
+  <div class="notice">We deliberately do not infer exchange flows from raw transaction sizes. Wallet labels and entity attribution require a reliable labelled source; many advanced feeds are paid or restricted.</div>
+ </section>
+</div>
+<div class="three">
+ <section class="panel"><h2>Exchange connection</h2><div class="module"><span>Binance futures trades</span><span id="bTradeStatus" class="tag">Connecting</span></div><div class="module"><span>Binance futures depth</span><span id="bBookStatus" class="tag">Connecting</span></div><div class="module"><span>Bybit linear trades</span><span id="yTradeStatus" class="tag">Connecting</span></div><div class="module"><span>Bybit linear order book</span><span id="yBookStatus" class="tag">Connecting</span></div></section>
+ <section class="panel"><h2>Options intelligence · Deribit BTC options</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+   <div><div class="muted small">Total options open interest</div><div class="metric mono" id="optOI">—</div><div class="sub" id="optOIUnit">BTC contracts · Deribit</div></div>
+   <div><div class="muted small">Put / call OI ratio</div><div class="metric mono" id="optPCR">—</div><div class="sub">Above 1 means more put OI than call OI</div></div>
+   <div><div class="muted small">OI-weighted implied volatility</div><div class="metric mono" id="optIV">—</div><div class="sub">Aggregate mark IV · not a forecast</div></div>
+   <div><div class="muted small">Put vs call IV difference</div><div class="metric mono" id="optIVDiff">—</div><div class="sub">Aggregate put IV minus call IV</div></div>
+  </div>
+  <div class="signal yellow" id="optRead">Waiting for options data</div>
+  <div class="sub" id="optExplain">Options positioning will be interpreted as context alongside spot, order flow and futures positioning.</div>
+  <div class="sub" style="margin-top:8px"><a href="https://www.deribit.com/statistics/BTC" target="_blank" rel="noopener">Deribit BTC options statistics</a> · <a href="https://docs.deribit.com/" target="_blank" rel="noopener">Deribit public API documentation</a></div>
+  <div class="notice">Public summary data only. Put/call OI and aggregate IV are descriptive, not directional signals. This panel does not calculate dealer gamma exposure or true 25-delta skew. Data may be delayed or blocked by browser CORS/network rules.</div>
+ </section>
+ <section class="panel"><h2>Market psychology · Fear &amp; Greed</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+   <div><div class="muted small">Current sentiment</div><div class="metric mono" id="sentimentValue">—</div><div class="sub" id="sentimentClass">Alternative.me index</div></div>
+   <div><div class="muted small">Previous day</div><div class="metric mono" id="sentimentPrev">—</div><div class="sub" id="sentimentChange">Daily change unavailable</div></div>
+  </div>
+  <div class="signal yellow" id="sentimentRead">Waiting for sentiment data</div>
+  <div class="sub" id="sentimentExplain">The Fear &amp; Greed Index is a broad crowd-sentiment measure. It is not a direct measure of BTC buying or selling pressure.</div>
+  <div id="sentimentHistory" class="sub" style="display:flex;gap:3px;align-items:end;height:42px;margin-top:12px"></div>
+  <div class="sub" style="margin-top:8px"><a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener">Alternative.me index and methodology</a></div>
+  <div class="notice">Daily sentiment data, not a tick-by-tick signal. Extreme fear or greed can persist; contrarian readings need confirmation from price, liquidity and derivatives.</div>
+ </section>
+ <section class="panel"><h2>Eight intelligence modules</h2><div class="module"><span>Liquidity + order flow</span><span class="tag live">LIVE V1</span></div><div class="module"><span>Derivatives positioning</span><span class="tag live">LIVE V2</span></div><div class="module"><span>Institutional context</span><span class="tag live">V3 PARTIAL</span></div><div class="module"><span>Macro economics</span><span class="tag live">V4 CONTEXT</span></div><div class="module"><span>On-chain network</span><span class="tag live">V5 PARTIAL</span></div><div class="module"><span>Options intelligence</span><span class="tag live">V6 PARTIAL</span></div><div class="module"><span>Psychology</span><span class="tag live">V7 SENTIMENT</span></div></section>
+ <section class="panel"><h2>V8 · Combined opportunity engine</h2><div class="signal yellow" id="assessment">Collecting evidence</div><div class="metric mono" id="intelScore">0 / 10</div><div class="sub" id="assessmentText">Waiting for enough independent live evidence groups.</div><div class="module"><span>Evidence coverage</span><b id="intelCoverage">0 groups</b></div><div class="module"><span>Directional agreement</span><b id="intelAgreement">Not established</b></div><div class="module"><span>Last assessment</span><b id="intelUpdated">—</b></div><div class="notice" id="intelCaveat">Score is a transparent rule-based evidence score, not a probability of profit. Missing feeds are excluded, not treated as neutral. Paper trading only.</div></section>
+</div>
+<div class="two">
+ <section class="panel"><h2>Recent market trades</h2><table class="table"><thead><tr><th>Exchange</th><th>Side</th><th>Price</th><th>Size (BTC)</th></tr></thead><tbody id="trades"><tr><td colspan="4" class="empty">Waiting for trades…</td></tr></tbody></table></section>
+ <section class="panel"><h2>Paper trading simulator</h2><div class="paperstat"><span class="muted">Position</span><b id="position">None</b></div><div class="paperstat"><span class="muted">Entry price</span><b class="mono" id="entry">—</b></div><div class="paperstat"><span class="muted">Unrealised / realised P&amp;L</span><b class="mono" id="pnl">$0.00</b></div><div class="actions" style="margin-top:12px"><button class="long" id="longBtn" disabled>Paper LONG</button><button class="short" id="shortBtn" disabled>Paper SHORT</button><button id="closeBtn" disabled>Close position</button><button id="resetBtn">Reset</button></div><div class="sub" style="margin-top:9px">Fixed simulated size: 0.001 BTC. No wallet, API key or real order connection.</div></section>
+</div>
+<div class="foot">V8 adds a transparent multi-factor evidence engine. V7 adds the Alternative.me Fear & Greed Index and daily sentiment history. V6 adds public Deribit BTC options summary statistics. V5 adds public Bitcoin network statistics from mempool.space. Data also comes directly from public Binance USDⓈ-M Futures and Bybit linear public feeds. Derivatives REST endpoints are polled periodically; browser connection required. Historical snapshots are stored locally in this browser only. Order-book quantities are visible resting orders and can be changed or cancelled. CVD is a rolling estimate from trades received while this page is open; it is not exchange-wide historical CVD.</div>
+
+<section class="panel" id="v9Backtest" style="margin-top:12px">
+ <h2>V9 · Historical backtesting lab</h2>
+ <div class="sub">Historical BTCUSDT candles from Binance public data. This first test is a transparent SMA trend-following baseline, not a historical replay of the V8 multi-factor engine.</div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:12px">
+  <label class="small">Candle interval<br><select id="btInterval"><option value="15m">15 minutes</option><option value="1h" selected>1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select></label>
+  <label class="small">Position mode<br><select id="btMode"><option value="both">Long + short</option><option value="long">Long only</option></select></label>
+  <label class="small">Fee per side (%)<br><input id="btFee" type="number" value="0.04" min="0" max="1" step="0.01"></label>
+  <label class="small">Slippage per side (%)<br><input id="btSlip" type="number" value="0.02" min="0" max="1" step="0.01"></label>
+ </div>
+ <div class="actions"><button id="runBacktest">Run historical test</button><span id="btStatus" class="sub">Ready · fetches up to 1,000 recent candles</span></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:12px">
+  <div><div class="muted small">Strategy return</div><div class="metric mono" id="btReturn">—</div></div>
+  <div><div class="muted small">Win rate</div><div class="metric mono" id="btWin">—</div></div>
+  <div><div class="muted small">Profit factor</div><div class="metric mono" id="btPF">—</div></div>
+  <div><div class="muted small">Max drawdown</div><div class="metric mono" id="btDD">—</div></div>
+  <div><div class="muted small">Closed trades</div><div class="metric mono" id="btTrades">—</div></div>
+  <div><div class="muted small">Buy &amp; hold</div><div class="metric mono" id="btHold">—</div></div>
+ </div>
+ <div id="btExplain" class="notice">Method: 20/50 simple moving-average crossover. Signal is calculated on a candle close and executed at the next candle open to reduce look-ahead bias. Fees and slippage are applied on both entry and exit.</div>
+ <div style="overflow:auto;margin-top:10px"><table class="table"><thead><tr><th>Recent trade</th><th>Side</th><th>Entry</th><th>Exit</th><th>Net P&amp;L</th></tr></thead><tbody id="btRows"><tr><td colspan="5" class="empty">Run a test to see results.</td></tr></tbody></table></div>
+ <div class="notice">Limitations: this is a simple historical baseline using recent candles, not proof of future profitability. It excludes funding, liquidation, spread dynamics, partial fills and full multi-factor V8 history. Public endpoint availability and browser CORS may vary. Results are simulated, not financial advice or a trade recommendation.</div>
+</section>
+<style>#v9Backtest select,#v9Backtest input{background:#111c30;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;margin-top:5px;width:100%;box-sizing:border-box}#v9Backtest label{display:block}</style>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id), fmtN=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+ const sma=(arr,end,period)=>{let sum=0;for(let i=end-period+1;i<=end;i++)sum+=arr[i];return sum/period};
+ async function getCandles(interval){
+  const urls=[`https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`,`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`];
+  let last;for(const url of urls){try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j)||j.length<60)throw new Error('Insufficient candle data');return j.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4]}))}catch(e){last=e}}
+  throw last||new Error('Could not load historical candles');
+ }
+ function run(candles,mode,feePct,slipPct){
+  const fee=feePct/100,slip=slipPct/100, trades=[];let side=0,entry=0,entryTime=0,curve=1,peak=1,maxDD=0, wins=0,grossWin=0,grossLoss=0;
+  const closes=candles.map(x=>x.c);let equity=[];
+  for(let i=50;i<candles.length-1;i++){
+   const fast=sma(closes,i,20),slow=sma(closes,i,50),prevFast=sma(closes,i-1,20),prevSlow=sma(closes,i-1,50);
+   let desired=side;
+   if(prevFast<=prevSlow&&fast>slow)desired=1;
+   else if(prevFast>=prevSlow&&fast<slow)desired=mode==='both'?-1:0;
+   if(mode==='long'&&desired<0)desired=0;
+   if(desired!==side){const px=candles[i+1].o; if(side!==0){const exit=px*(side>0?1-slip:1+slip);const gross=(exit-entry)/entry*side;const net=gross-2*fee;curve*=1+net;trades.push({side:side>0?'LONG':'SHORT',entry,exit,net,entryTime,exitTime:candles[i+1].t});if(net>0){wins++;grossWin+=net}else grossLoss+=Math.abs(net);side=0}
+    if(desired!==0){entry=px*(desired>0?1+slip:1-slip);entryTime=candles[i+1].t;side=desired}
+   }
+   equity.push(curve);peak=Math.max(peak,curve);maxDD=Math.max(maxDD,(peak-curve)/peak);
+  }
+  if(side!==0){const px=candles[candles.length-1].c,exit=px*(side>0?1-slip:1+slip),gross=(exit-entry)/entry*side,net=gross-2*fee;curve*=1+net;trades.push({side:side>0?'LONG':'SHORT',entry,exit,net,entryTime,exitTime:candles[candles.length-1].t});if(net>0){wins++;grossWin+=net}else grossLoss+=Math.abs(net)}
+  const hold=(candles[candles.length-1].c/candles[50].c-1)*100;
+  return {ret:(curve-1)*100,win:trades.length?wins/trades.length*100:0,pf:grossLoss?grossWin/grossLoss:(grossWin?Infinity:0),dd:maxDD*100,trades,hold};
+ }
+ el('runBacktest').addEventListener('click',async()=>{
+  const btn=el('runBacktest');btn.disabled=true;el('btStatus').textContent='Downloading historical candles…';
+  try{const candles=await getCandles(el('btInterval').value);const mode=el('btMode').value,fee=Number(el('btFee').value),slip=Number(el('btSlip').value);if(!Number.isFinite(fee)||!Number.isFinite(slip)||fee<0||slip<0)throw new Error('Fee and slippage must be non-negative numbers.');const r=run(candles,mode,fee,slip);
+   const set=(id,v)=>el(id).textContent=v;set('btReturn',(r.ret>=0?'+':'')+fmtN(r.ret)+'%');set('btWin',fmtN(r.win)+'%');set('btPF',Number.isFinite(r.pf)?fmtN(r.pf):'∞');set('btDD',fmtN(r.dd)+'%');set('btTrades',String(r.trades.length));set('btHold',(r.hold>=0?'+':'')+fmtN(r.hold)+'%');
+   el('btReturn').className='metric mono '+(r.ret>=0?'green':'red');el('btRows').innerHTML=r.trades.slice(-10).reverse().map(t=>`<tr><td>${new Date(t.entryTime).toLocaleString()}</td><td class="${t.side==='LONG'?'green':'red'}">${t.side}</td><td>${fmtN(t.entry,1)}</td><td>${fmtN(t.exit,1)}</td><td class="${t.net>=0?'green':'red'}">${t.net>=0?'+':''}${fmtN(t.net*100,3)}%</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No completed trades in this sample.</td></tr>';
+   el('btStatus').textContent=`Loaded ${candles.length} candles · ${new Date(candles[0].t).toLocaleDateString()} – ${new Date(candles[candles.length-1].t).toLocaleDateString()}`;
+   el('btExplain').textContent=`SMA 20/50 crossover · ${mode==='both'?'long + short':'long only'} · ${fee}% fee and ${slip}% slippage per side. Signals use completed candle closes and next candle opens. Historical sample only; not the V8 multi-factor strategy.`;
+  }catch(e){el('btStatus').textContent='Could not complete test: '+e.message;}
+  finally{btn.disabled=false}
+ });
+})();
+</script>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+let binPrice=NaN,byPrice=NaN,binBid=NaN,binAsk=NaN,byBids=[],byAsks=[],binBids=[],binAsks=[];
+let buy=0,sell=0,cvd=0,tradeRows=[],lastUpdate=Date.now(),position=null,realised=0;
+function status(id,on){$(id).className='dot '+(on?'on':'off')}
+function tag(id,on){$(id).className='tag '+(on?'live':'');$(id).textContent=on?'Connected':'Disconnected'}
+function setPrice(){let p=Number.isFinite(binPrice)?binPrice:byPrice;if(Number.isFinite(p))$('price').textContent='$'+fmt(p,2);$('priceSub').textContent=Number.isFinite(binPrice)?'Binance USDⓈ-M Futures':(Number.isFinite(byPrice)?'Bybit Linear':'Waiting for trade feed');if(Number.isFinite(binPrice)&&Number.isFinite(byPrice)){let diff=binPrice-byPrice,pct=diff/byPrice*100;$('spread').textContent=(diff>=0?'+':'')+'$'+fmt(diff,2);$('spread').className='metric mono '+(diff>=0?'green':'red');$('spreadSub').textContent=fmt(pct,4)+'% · Binance minus Bybit'}else $('spread').textContent='—';updatePaper()}
+function addTrade(exchange,side,price,qty){if(!Number.isFinite(price)||!Number.isFinite(qty))return;if(side==='Buy'){buy+=qty;cvd+=qty}else{sell+=qty;cvd-=qty}lastUpdate=Date.now();tradeRows.unshift({exchange,side,price,qty});tradeRows=tradeRows.slice(0,8);$('trades').innerHTML=tradeRows.map(t=>`<tr><td>${t.exchange}</td><td class="${t.side==='Buy'?'green':'red'}">${t.side}</td><td class="mono">${fmt(t.price,1)}</td><td class="mono">${fmt(t.qty,4)}</td></tr>`).join('');renderFlow()}
+function renderFlow(){let total=buy+sell, bp=total?buy/total*100:0,sp=total?sell/total*100:0;$('cvd').textContent=(cvd>=0?'+':'')+fmt(cvd,4)+' BTC';$('cvd').className='metric mono '+(cvd>=0?'green':'red');$('buyVol').textContent=fmt(buy,4)+' BTC';$('sellVol').textContent=fmt(sell,4)+' BTC';$('buyBar').style.width=bp+'%';$('sellBar').style.width=sp+'%';let ratio=total?Math.abs(buy-sell)/total:0;if(total<0.02){$('flowSignal').textContent='Not enough trade data';$('flowSignal').className='signal yellow';$('flowExplain').textContent='Wait for more trades before interpreting pressure.'}else if(ratio<.12){$('flowSignal').textContent='Balanced flow';$('flowSignal').className='signal yellow';$('flowExplain').textContent='Aggressive buying and selling are relatively balanced.'}else if(buy>sell){$('flowSignal').textContent='Buyers more aggressive';$('flowSignal').className='signal green';$('flowExplain').textContent='Buy-initiated volume is higher in the data collected since page load.'}else{$('flowSignal').textContent='Sellers more aggressive';$('flowSignal').className='signal red';$('flowExplain').textContent='Sell-initiated volume is higher in the data collected since page load.'}updateAssessment()}
+function sumDepth(levels){return levels.reduce((s,l)=>s+Number(l[0])*Number(l[1]),0)}
+function renderBook(){let b=sumDepth(byBids),a=sumDepth(byAsks),tot=b+a;if(!tot)return;$('bidDepth').textContent='$'+fmt(b,0);$('askDepth').textContent='$'+fmt(a,0);$('bidBar').style.width=(b/tot*100)+'%';$('askBar').style.width=(a/tot*100)+'%';let im=(b-a)/tot*100;$('imbalance').textContent=(im>=0?'+':'')+fmt(im,1)+'%';$('imbalance').className='metric mono '+(im>=0?'green':'red');$('imbSub').textContent=im>8?'Visible bid depth outweighs asks':im< -8?'Visible ask depth outweighs bids':'Visible depth is relatively balanced';$('bookSource').textContent='Bybit linear order book · top 50 levels · approximate USD notional';updateAssessment()}
+function updateAssessment(){let flow=buy+sell>=.02?(buy-sell)/(buy+sell):0;let book=byBids.length&&byAsks.length?(sumDepth(byBids)-sumDepth(byAsks))/(sumDepth(byBids)+sumDepth(byAsks)):0;let votes=(flow>.12?1:flow<-.12?-1:0)+(book>.08?1:book<-.08?-1:0);if(buy+sell<.02||!byBids.length){$('assessment').textContent='Collecting evidence';$('assessment').className='signal yellow';$('assessmentText').textContent='Need more trade and order-book data. This first version only has two live evidence groups.'}else if(votes>=2){$('assessment').textContent='Bullish evidence aligned';$('assessment').className='signal green';$('assessmentText').textContent='Trade flow and visible Bybit depth both lean bullish. Watch for price confirmation; this is not an entry signal.'}else if(votes<=-2){$('assessment').textContent='Bearish evidence aligned';$('assessment').className='signal red';$('assessmentText').textContent='Trade flow and visible Bybit depth both lean bearish. Watch for price confirmation; this is not an entry signal.'}else{$('assessment').textContent='Mixed / no clear edge';$('assessment').className='signal yellow';$('assessmentText').textContent='The two evidence groups disagree or are neutral. Waiting is a valid outcome.'}}
+function updatePaper(){let p=Number.isFinite(binPrice)?binPrice:byPrice;let active=Number.isFinite(p);$('longBtn').disabled=!active||!!position;$('shortBtn').disabled=!active||!!position;$('closeBtn').disabled=!active||!position;if(position&&active){let direction=position.side==='LONG'?1:-1;let pnl=(p-position.entry)*direction*.001;$('pnl').textContent=(pnl>=0?'+':'')+'$'+fmt(realised+pnl,4);$('pnl').className='mono '+(realised+pnl>=0?'green':'red')}else{$('pnl').textContent=(realised>=0?'+':'')+'$'+fmt(realised,4);$('pnl').className='mono '+(realised>=0?'green':'red')}}
+function openPaper(side){let p=Number.isFinite(binPrice)?binPrice:byPrice;if(!Number.isFinite(p)||position)return;position={side,entry:p};$('position').textContent=side;$('position').className=side==='LONG'?'green':'red';$('entry').textContent='$'+fmt(p,2);updatePaper()}
+function closePaper(){if(!position)return;let p=Number.isFinite(binPrice)?binPrice:byPrice;realised+=(p-position.entry)*(position.side==='LONG'?1:-1)*.001;position=null;$('position').textContent='None';$('position').className='';$('entry').textContent='—';updatePaper()}
+$('longBtn').onclick=()=>openPaper('LONG');$('shortBtn').onclick=()=>openPaper('SHORT');$('closeBtn').onclick=closePaper;$('resetBtn').onclick=()=>{position=null;realised=0;$('position').textContent='None';$('entry').textContent='—';updatePaper()};
+// V3 institutional context: daily ETF flow source + public Bitcoin mempool activity.
+// V4 macro context: public FRED graph CSV observations; this module is context only, not a trade signal.
+async function loadInstitutional(){
+ try{
+  const r=await fetch('https://www.tftc.io/bitcoin-etf-flows/latest.json',{cache:'no-store'});if(!r.ok)throw new Error('ETF source HTTP '+r.status);const j=await r.json();
+  // Be defensive about upstream schema; never invent a flow if fields are absent.
+  const row=j.latest||j;const val=row.netFlowUsd??row.flow_usd??row.total_net_flow_usd??row.net_flow_usd;
+  const date=row.tradeDate||row.trade_date||row.date||'Latest source row';
+  if(Number.isFinite(Number(val))){const n=Number(val);$('etfFlow').textContent=(n>=0?'+':'')+'$'+fmt(Math.abs(n)/1e6,1)+'M';$('etfFlow').className='metric mono '+(n>=0?'green':'red');$('etfDate').textContent=date+' · USD net flow · source: TFTC/SoSoValue';}
+  else {$('etfFlow').textContent='Schema unavailable';$('etfDate').textContent='Open Farside source link to inspect the latest completed daily row.';}
+  const arr=j.last5||j.last_5||j.recent||j.flows||[];
+  if(Array.isArray(arr)&&arr.length){const vals=arr.map(x=>Number(x.netFlowUsd??x.flow_usd??x.total_net_flow_usd)).filter(Number.isFinite);if(vals.length){$('etf5d').textContent=(vals.reduce((a,b)=>a+b,0)>=0?'+':'')+'$'+fmt(Math.abs(vals.reduce((a,b)=>a+b,0))/1e6,1)+'M';}}
+  const arr20=j.last20||j.last_20||[];if(Array.isArray(arr20)&&arr20.length){const vals=arr20.map(x=>Number(x.netFlowUsd??x.flow_usd??x.total_net_flow_usd)).filter(Number.isFinite);if(vals.length){const n=vals.reduce((a,b)=>a+b,0);$('etf20d').textContent=(n>=0?'+':'')+'$'+fmt(Math.abs(n)/1e6,1)+'M';}}
+ }catch(e){$('etfFlow').textContent='Source unavailable';$('etfDate').textContent='Could not retrieve the public ETF-flow feed in this browser. Use Farside link; no value is estimated.';}
+ try{
+  const r=await fetch('https://mempool.space/api/mempool/recent',{cache:'no-store'});if(!r.ok)throw new Error('mempool HTTP '+r.status);const a=await r.json();const top=(Array.isArray(a)?a:[]).slice(0,5);$('mempoolStatus').textContent=top.length?top.length+' recent tx':'No data';
+  $('mempoolList').innerHTML=top.length?top.map(t=>'<div class="module"><span class="mono">'+String(t.txid||'').slice(0,12)+'…</span><b class="mono">'+(Number.isFinite(Number(t.value))?fmt(Number(t.value)/1e8,3)+' BTC':'value unavailable')+'</b></div>').join(''):'No recent transactions returned.';
+ }catch(e){$('mempoolStatus').textContent='Unavailable';$('mempoolList').textContent='Could not retrieve mempool data. Open mempool.space directly.';}
+}
+loadInstitutional();setInterval(loadInstitutional,300000);
+
+async function loadMacro(){
+ const ids=['FEDFUNDS','DGS10','T10YIE','DTWEXBGS'];
+ const fields=[['macroFed','macroFedDate','Fed funds rate'],['macro10y','macro10yDate','US 10Y yield'],['macroInfl','macroInflDate','10Y breakeven'],['macroUsd','macroUsdDate','Broad dollar index']];
+ try{
+  const url='https://fred.stlouisfed.org/graph/fredgraph.csv?id='+ids.join(',');
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('FRED HTTP '+r.status);
+  const csv=await r.text();const rows=csv.trim().split(/\r?\n/).slice(1).map(line=>line.split(','));
+  const latest=ids.map((id,i)=>{for(let k=rows.length-1;k>=0;k--){const v=rows[k][i+1];if(v&&v!=='.'&&Number.isFinite(Number(v)))return {date:rows[k][0],value:Number(v)}}return null});
+  latest.forEach((x,i)=>{const [valId,dateId,label]=fields[i];$(valId).textContent=x?x.value.toFixed(2)+(i===3?'':'%'):'Unavailable';$(dateId).textContent=x?(x.date+' · FRED '+ids[i]):'No published observation found'});
+  const valid=latest.filter(Boolean).length;
+  $('macroRead').textContent=valid===4?'Macro observations loaded':valid+' of 4 macro series available';
+  $('macroRead').className='signal '+(valid===4?'green':'yellow');
+  $('macroExplain').textContent='Latest available observation dates are shown individually. FEDFUNDS is monthly; the other series are generally daily business-day observations. These values provide context, not a directional BTC forecast.';
+ }catch(e){$('macroRead').textContent='Macro source unavailable';$('macroRead').className='signal yellow';$('macroExplain').textContent='FRED CSV could not be fetched in this browser ('+e.message+'). Use the official series links below; no values have been fabricated.';}
+}
+loadMacro();setInterval(loadMacro,3600000);
+
+// V2 derivatives intelligence: public REST snapshots + public liquidation streams.
+const DERIV_KEY='btc_mi_derivatives_history_v2';
+let deriv={binOI:null,byOI:null,binFunding:null,byFunding:null,lsRatio:null,longLiq:0,shortLiq:0,lastBinOI:null,lastByOI:null,history:[]};
+function moneyUSD(n){return Number.isFinite(n)?'$'+fmt(n,0):'—'}
+function pctRate(n){return Number.isFinite(n)?(n*100).toFixed(4)+'%':'—'}
+function loadDerivHistory(){try{let a=JSON.parse(localStorage.getItem(DERIV_KEY)||'[]');if(Array.isArray(a))deriv.history=a.slice(-1000)}catch(_){deriv.history=[]}}
+function saveDerivSnapshot(){let snap={ts:Date.now(),binOI:deriv.binOI,byOI:deriv.byOI,binFunding:deriv.binFunding,byFunding:deriv.byFunding,lsRatio:deriv.lsRatio};deriv.history.push(snap);deriv.history=deriv.history.slice(-1000);try{localStorage.setItem(DERIV_KEY,JSON.stringify(deriv.history))}catch(_){$('liqSub').textContent='Browser storage is full or unavailable; live readings still work.'}}
+function renderDerivatives(){
+ $('binOI').textContent=deriv.binOI?fmt(deriv.binOI,2)+' BTC':'—';$('byOI').textContent=deriv.byOI?fmt(deriv.byOI,2)+' BTC':'—';
+ $('binOISub').textContent=deriv.lastBinOI===null?'Binance USDⓈ-M contracts':(deriv.binOI>deriv.lastBinOI?'Latest sample: rising':'Latest sample: falling');
+ $('byOISub').textContent=deriv.lastByOI===null?'Bybit linear contracts':(deriv.byOI>deriv.lastByOI?'Latest sample: rising':'Latest sample: falling');
+ $('funding').textContent=pctRate(deriv.binFunding)+' / '+pctRate(deriv.byFunding);
+ $('fundingSub').textContent='Binance / Bybit · next funding estimates';
+ $('lsRatio').textContent=Number.isFinite(deriv.lsRatio)?fmt(deriv.lsRatio,3)+' : 1':'—';
+ $('lsSub').textContent=Number.isFinite(deriv.lsRatio)?(deriv.lsRatio>1?'More Binance accounts long':'More Binance accounts short'):'Binance global account ratio unavailable';
+ $('longLiq').textContent=moneyUSD(deriv.longLiq);$('shortLiq').textContent=moneyUSD(deriv.shortLiq);
+ let oiUp=(deriv.lastBinOI!==null&&deriv.binOI>deriv.lastBinOI)||(deriv.lastByOI!==null&&deriv.byOI>deriv.lastByOI);
+ let oiDown=(deriv.lastBinOI!==null&&deriv.binOI<deriv.lastBinOI)||(deriv.lastByOI!==null&&deriv.byOI<deriv.lastByOI);
+ let fundingVals=[deriv.binFunding,deriv.byFunding].filter(Number.isFinite);let crowdedLong=fundingVals.length&&fundingVals.every(x=>x>0.0003);let crowdedShort=fundingVals.length&&fundingVals.every(x=>x< -0.0003);
+ let liqLong=deriv.longLiq>deriv.shortLiq*1.5&&deriv.longLiq>10000;let liqShort=deriv.shortLiq>deriv.longLiq*1.5&&deriv.shortLiq>10000;
+ let parts=[];if(oiUp)parts.push('Open interest is higher than the previous sample');if(oiDown)parts.push('Open interest is lower than the previous sample');if(crowdedLong)parts.push('Funding is positive on both venues');if(crowdedShort)parts.push('Funding is negative on both venues');if(liqLong)parts.push('Long liquidations dominate the events observed in this session');if(liqShort)parts.push('Short liquidations dominate the events observed in this session');
+ let bias=0;if(crowdedLong)bias--;if(crowdedShort)bias++;if(liqLong)bias++;if(liqShort)bias--;if(oiUp&&flowBias()>0)bias++;if(oiUp&&flowBias()<0)bias--;
+ if(!Number.isFinite(deriv.binOI)&&!Number.isFinite(deriv.byOI)&&!fundingVals.length){$('derivSignal').textContent='Collecting derivatives data';$('derivSignal').className='signal yellow';$('derivExplain').textContent='Waiting for exchange endpoints. Some networks or browser settings may block public REST requests.'}
+ else if(bias>=2){$('derivSignal').textContent='Potential short-squeeze conditions';$('derivSignal').className='signal green';$('derivExplain').textContent=parts.join('. ')+'. This is a hypothesis, not confirmation.'}
+ else if(bias<=-2){$('derivSignal').textContent='Potential long-squeeze conditions';$('derivSignal').className='signal red';$('derivExplain').textContent=parts.join('. ')+'. This is a hypothesis, not confirmation.'}
+ else{$('derivSignal').textContent='Mixed / no clear derivatives edge';$('derivSignal').className='signal yellow';$('derivExplain').textContent=(parts.length?parts.join('. '):'No strong derivatives condition detected')+'. Compare with spot order flow and price structure.'}
+}
+function flowBias(){let t=buy+sell;return t?(buy-sell)/t:0}
+async function fetchJSON(url){let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function pollBinanceDerivatives(){try{let [oi,prem,ratio]=await Promise.all([fetchJSON('https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT'),fetchJSON('https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT'),fetchJSON('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=1').catch(()=>null)]);deriv.lastBinOI=deriv.binOI;deriv.binOI=+oi.openInterest;deriv.binFunding=+prem.lastFundingRate;if(ratio&&ratio[0])deriv.lsRatio=+ratio[0].longShortRatio;renderDerivatives()}catch(e){$('binOISub').textContent='Binance derivatives unavailable: '+e.message}}
+async function pollBybitDerivatives(){try{let j=await fetchJSON('https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT');let t=j.result&&j.result.list&&j.result.list[0];if(!t)throw Error(j.retMsg||'No ticker data');deriv.lastByOI=deriv.byOI;deriv.byOI=+t.openInterest;if(t.fundingRate!==undefined)deriv.byFunding=+t.fundingRate;renderDerivatives()}catch(e){$('byOISub').textContent='Bybit derivatives unavailable: '+e.message}}
+function connectLiquidations(url,venue){let ws=new WebSocket(url);ws.onclose=()=>setTimeout(()=>connectLiquidations(url,venue),5000);ws.onerror=()=>ws.close();ws.onmessage=e=>{try{let m=JSON.parse(e.data);let arr=Array.isArray(m.data)?m.data:(m.data?[m.data]:[]);for(let x of arr){let side=x.S||x.side||x.o?.S||x.order?.side;let price=+(x.ap||x.p||x.price||x.o?.ap||x.order?.price||0);let qty=+(x.z||x.v||x.q||x.o?.q||x.order?.qty||0);let usd=price*qty;if(!usd)continue;if(side==='Sell')deriv.longLiq+=usd;else if(side==='Buy')deriv.shortLiq+=usd}renderDerivatives()}catch(_){}};return ws}
+loadDerivHistory();
+// Seed the comparison with the last saved snapshot, if available.
+if(deriv.history.length){let h=deriv.history[deriv.history.length-1];deriv.binOI=h.binOI;deriv.byOI=h.byOI;deriv.binFunding=h.binFunding;deriv.byFunding=h.byFunding;deriv.lsRatio=h.lsRatio}
+pollBinanceDerivatives();pollBybitDerivatives();setInterval(()=>{pollBinanceDerivatives();pollBybitDerivatives();saveDerivSnapshot()},30000);
+connectLiquidations('wss://fstream.binance.com/ws/btcusdt@forceOrder','Binance');
+// Subscribe to Bybit liquidation topic on its own public socket.
+(function(){let w=new WebSocket('wss://stream.bybit.com/v5/public/linear');w.onopen=()=>w.send(JSON.stringify({op:'subscribe',args:['allLiquidation.BTCUSDT']}));w.onmessage=e=>{try{let m=JSON.parse(e.data);for(let x of (m.data||[])){let usd=+(x.price||0)*+(x.qty||0);if(x.side==='Sell')deriv.longLiq+=usd;else if(x.side==='Buy')deriv.shortLiq+=usd}renderDerivatives()}catch(_){}}})();
+function connectBinance(){let ws=new WebSocket('wss://fstream.binance.com/stream?streams=btcusdt@aggTrade/btcusdt@depth20@100ms');ws.onopen=()=>{status('binDot',true);tag('bTradeStatus',true);tag('bBookStatus',true)};ws.onclose=()=>{status('binDot',false);tag('bTradeStatus',false);tag('bBookStatus',false);setTimeout(connectBinance,3000)};ws.onerror=()=>ws.close();ws.onmessage=e=>{try{let m=JSON.parse(e.data),d=m.data,s=m.stream;if(s.includes('aggTrade')){let px=+d.p,q=+d.q;binPrice=px;addTrade('Binance',d.m?'Sell':'Buy',px,q);setPrice()}else if(s.includes('depth20')){binBids=d.bids||[];binAsks=d.asks||[];if(binBids.length)binBid=+binBids[0][0];if(binAsks.length)binAsk=+binAsks[0][0]}}catch(_){}}}
+function connectBybit(){let ws=new WebSocket('wss://stream.bybit.com/v5/public/linear');ws.onopen=()=>{status('byDot',true);tag('yTradeStatus',true);tag('yBookStatus',true);ws.send(JSON.stringify({op:'subscribe',args:['publicTrade.BTCUSDT','orderbook.50.BTCUSDT','tickers.BTCUSDT']}))};ws.onclose=()=>{status('byDot',false);tag('yTradeStatus',false);tag('yBookStatus',false);setTimeout(connectBybit,3000)};ws.onerror=()=>ws.close();ws.onmessage=e=>{try{let m=JSON.parse(e.data);if(!m.topic)return;if(m.topic.startsWith('publicTrade')){for(let t of m.data||[]){byPrice=+t.p;addTrade('Bybit',t.S,+t.p,+t.v)}setPrice()}else if(m.topic.startsWith('orderbook')){let data=m.data;if(m.type==='snapshot'){byBids=data.b||[];byAsks=data.a||[]}else{for(let [p,q] of data.b||[])byBids=updateLevels(byBids,p,q);for(let [p,q] of data.a||[])byAsks=updateLevels(byAsks,p,q)}byBids.sort((a,b)=>+b[0]-+a[0]);byAsks.sort((a,b)=>+a[0]-+b[0]);byBids=byBids.slice(0,50);byAsks=byAsks.slice(0,50);renderBook()}else if(m.topic.startsWith('tickers')){let t=m.data;if(t.lastPrice)byPrice=+t.lastPrice;setPrice()}}catch(_){}}}
+function updateLevels(levels,p,q){let a=levels.filter(x=>String(x[0])!==String(p));if(+q>0)a.push([String(p),String(q)]);return a}
+connectBinance();connectBybit();setInterval(()=>{$('clock').textContent='Updated '+new Date().toLocaleTimeString();},1000);
+
+// V5 on-chain network context. Public mempool.space endpoints; no API key required.
+const CHAIN_HISTORY_KEY='btc_mi_onchain_history_v5';
+function humanBytes(n){if(!Number.isFinite(n))return '—';let u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return fmt(n,1)+' '+u[i]}
+function humanHash(n){if(!Number.isFinite(n))return '—';let u=['H/s','KH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return fmt(n,2)+' '+u[i]}
+async function loadOnchain(){
+ const base='https://mempool.space/api';
+ try{
+  const paths=['/mempool','/blocks/tip/height','/v1/mining/hashrate/1d','/fees/recommended'];
+  const vals=await Promise.all(paths.map(async path=>{const r=await fetch(base+path,{cache:'no-store'});if(!r.ok)throw Error(path+' HTTP '+r.status);return path==='/blocks/tip/height'?r.text():r.json()}));
+  const mp=vals[0],height=Number(vals[1]),hr=vals[2],fees=vals[3];
+  $('chainTxCount').textContent=Number.isFinite(mp.count)?fmt(mp.count,0):'—';
+  $('chainMempoolSize').textContent=Number.isFinite(mp.vsize)?humanBytes(mp.vsize):'—';
+  const hashrate=Number(hr.currentHashrate||hr.hashrate||hr.avgHashrate||hr.current||NaN);
+  $('chainHashrate').textContent=humanHash(hashrate);
+  $('chainBlockHeight').textContent=Number.isFinite(height)?fmt(height,0):'—';
+  $('chainFee').textContent=Number.isFinite(fees.fastestFee)?fmt(fees.fastestFee,0)+' sat/vB':'—';
+  let msg='Network observations loaded. ';if(Number.isFinite(mp.count))msg+=fmt(mp.count,0)+' unconfirmed transactions are currently reported. ';if(Number.isFinite(mp.vsize))msg+='Mempool virtual size: '+humanBytes(mp.vsize)+'.';
+  $('chainRead').textContent='On-chain network data available';$('chainRead').className='signal green';$('chainExplain').textContent=msg+' Compare changes over time; a single reading is not directional evidence for BTC price.';
+  const snap={ts:Date.now(),count:mp.count??null,vsize:mp.vsize??null,hashrate:Number.isFinite(hashrate)?hashrate:null,height:Number.isFinite(height)?height:null,fastestFee:fees.fastestFee??null};
+  let hist=[];try{hist=JSON.parse(localStorage.getItem(CHAIN_HISTORY_KEY)||'[]');if(!Array.isArray(hist))hist=[]}catch(_){hist=[]}hist.push(snap);hist=hist.slice(-1000);try{localStorage.setItem(CHAIN_HISTORY_KEY,JSON.stringify(hist))}catch(_){$('chainExplain').textContent+=' Local history storage is unavailable or full.'}
+ }catch(e){$('chainRead').textContent='On-chain source unavailable';$('chainRead').className='signal yellow';$('chainExplain').textContent='Could not fetch one or more mempool.space endpoints ('+e.message+'). No missing values are estimated; open the explorer link to inspect manually.'}
+}
+loadOnchain();setInterval(loadOnchain,60000);
+
+// V6 options intelligence: public Deribit BTC option book summaries.
+// Aggregates OI and mark IV by call/put. No fabricated dealer-gamma estimate.
+const OPT_HISTORY_KEY='btc_mi_options_history_v6';
+let optionsState={calls:0,puts:0,callIv:NaN,putIv:NaN,totalIv:NaN,count:0,last:null};
+function weightedAvg(items,field){let n=0,d=0;for(const x of items){const w=Number(x.open_interest)||0;const v=Number(x[field]);if(w>0&&Number.isFinite(v)&&v>0){n+=w*v;d+=w}}return d?n/d:NaN}
+function renderOptions(){const o=optionsState,total=o.calls+o.puts,pcr=o.calls?o.puts/o.calls:NaN;$('optOI').textContent=fmt(total,2);$('optPCR').textContent=Number.isFinite(pcr)?fmt(pcr,3):'—';$('optIV').textContent=Number.isFinite(o.totalIv)?fmt(o.totalIv,1)+'%':'—';let diff=o.putIv-o.callIv;$('optIVDiff').textContent=Number.isFinite(diff)?(diff>=0?'+':'')+fmt(diff,1)+' vol pts':'—';$('optIVDiff').className='metric mono '+(Number.isFinite(diff)?(diff>2?'red':diff< -2?'green':''):'');if(!o.count){$('optRead').textContent='Options data unavailable';$('optRead').className='signal yellow';$('optExplain').textContent='No valid Deribit BTC option summaries received. Check the API link or browser network permissions.';return}let msg='Loaded '+o.count+' Deribit BTC option instruments. ';if(Number.isFinite(pcr)){if(pcr>1.2)msg+='Put open interest exceeds call open interest; this may reflect hedging or bearish positioning, not necessarily a bearish forecast.';else if(pcr<.8)msg+='Call open interest exceeds put open interest; this may reflect upside positioning or hedging, not necessarily a bullish forecast.';else msg+='Put and call open interest are relatively balanced.'}if(Number.isFinite(diff)&&Math.abs(diff)>2)msg+=' Aggregate put IV differs from call IV by '+fmt(diff,1)+' volatility points.';$('optRead').textContent='Options context available';$('optRead').className='signal blue';$('optExplain').textContent=msg+' Last update: '+new Date(o.last).toLocaleTimeString();}
+async function pollOptions(){try{const j=await fetchJSON('https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option');const arr=j&&j.result;if(!Array.isArray(arr))throw Error('Unexpected Deribit response');const calls=arr.filter(x=>/-C$/.test(x.instrument_name||'')),puts=arr.filter(x=>/-P$/.test(x.instrument_name||''));optionsState={calls:calls.reduce((s,x)=>s+(Number(x.open_interest)||0),0),puts:puts.reduce((s,x)=>s+(Number(x.open_interest)||0),0),callIv:weightedAvg(calls,'mark_iv'),putIv:weightedAvg(puts,'mark_iv'),totalIv:weightedAvg(arr,'mark_iv'),count:arr.length,last:Date.now()};renderOptions();try{let h=JSON.parse(localStorage.getItem(OPT_HISTORY_KEY)||'[]');h.push({time:optionsState.last,calls:optionsState.calls,puts:optionsState.puts,totalIv:optionsState.totalIv,callIv:optionsState.callIv,putIv:optionsState.putIv});localStorage.setItem(OPT_HISTORY_KEY,JSON.stringify(h.slice(-1000)))}catch(_){} }catch(e){$('optRead').textContent='Options feed unavailable';$('optRead').className='signal yellow';$('optExplain').textContent='Deribit public API request failed: '+e.message+'. No missing data is estimated.'}}
+pollOptions();setInterval(pollOptions,60000);
+
+// V7 market psychology: Alternative.me Fear & Greed daily index.
+// This is a sentiment proxy, not a standalone trading signal.
+const SENTIMENT_HISTORY_KEY='btc_mi_sentiment_history_v7';
+function sentimentTone(value){if(value<=24)return ['Extreme Fear','red'];if(value<=44)return ['Fear','yellow'];if(value<=55)return ['Neutral','blue'];if(value<=74)return ['Greed','green'];return ['Extreme Greed','red']}
+function renderSentiment(rows){
+ if(!Array.isArray(rows)||!rows.length)throw Error('No sentiment observations returned');
+ const latest=rows[0],prev=rows[1];const value=Number(latest.value);if(!Number.isFinite(value))throw Error('Invalid sentiment value');
+ const [label,tone]=sentimentTone(value);$('sentimentValue').textContent=fmt(value,0)+'/100';$('sentimentValue').className='metric mono '+tone;$('sentimentClass').textContent=label+' · daily index';
+ if(prev&&Number.isFinite(Number(prev.value))){const pv=Number(prev.value),change=value-pv;$('sentimentPrev').textContent=fmt(pv,0)+'/100';$('sentimentChange').textContent=(change>0?'+':'')+fmt(change,0)+' points vs previous day'}else{$('sentimentPrev').textContent='—';$('sentimentChange').textContent='Previous reading unavailable'}
+ $('sentimentRead').textContent=label;$('sentimentRead').className='signal '+tone;
+ let note=value<=24?'Crowd sentiment is extremely fearful. This can accompany stress or capitulation, but price may continue falling.':value<=44?'Fear is elevated. Look for confirmation from order flow and derivatives before interpreting it as a contrarian opportunity.':value<=55?'Sentiment is near the middle of the range; this index gives little directional information.':value<=74?'Greed is elevated. Check whether leverage and funding are becoming crowded.':'Extreme greed is present. Monitor leverage, funding and liquidity for signs of crowded positioning.';
+ $('sentimentExplain').textContent=note+' Last index date: '+(latest.timestamp?new Date(Number(latest.timestamp)*1000).toLocaleDateString():'not supplied')+'.';
+ const hist=rows.slice(0,30).reverse();$('sentimentHistory').innerHTML=hist.map(r=>{const v=Math.max(0,Math.min(100,Number(r.value)||0));const c=v<=24?'var(--red)':v<=44?'var(--yellow)':v<=55?'var(--blue)':v<=74?'var(--green)':'var(--red)';return '<span title="'+v+'/100" style="flex:1;height:'+Math.max(4,v*0.38)+'px;background:'+c+';border-radius:2px 2px 0 0"></span>'}).join('');
+ try{const snapshot={time:Date.now(),value,label};let h=JSON.parse(localStorage.getItem(SENTIMENT_HISTORY_KEY)||'[]');if(!Array.isArray(h))h=[];if(!h.length||h[h.length-1].value!==value||new Date(h[h.length-1].time).toDateString()!==new Date().toDateString()){h.push(snapshot);localStorage.setItem(SENTIMENT_HISTORY_KEY,JSON.stringify(h.slice(-1000)))}}catch(_){}
+}
+async function pollSentiment(){try{const j=await fetchJSON('https://api.alternative.me/fng/?limit=30&format=json');renderSentiment(j.data)}catch(e){$('sentimentRead').textContent='Sentiment feed unavailable';$('sentimentRead').className='signal yellow';$('sentimentExplain').textContent='Could not load Alternative.me Fear & Greed data ('+e.message+'). No missing readings are estimated. Check the source link manually.'}}
+pollSentiment();setInterval(pollSentiment,3600000);
+
+// V8: transparent rule-based opportunity assessment. This is not machine learning
+// and does not convert missing feeds into bullish/bearish votes.
+const INTEL_HISTORY_KEY='btc_mi_intelligence_history_v8';
+function readNum(id){const el=$(id);if(!el)return NaN;const raw=(el.textContent||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return raw?Number(raw[0]):NaN}
+function updateIntelligence(){
+ const evidence=[];let score=0;
+ const tradeTotal=buy+sell;
+ if(tradeTotal>=0.02){const f=(buy-sell)/tradeTotal;if(Math.abs(f)>=0.12){const v=f>0?1:-1;score+=v*2;evidence.push({name:'Aggressive trade flow',vote:v,weight:2,detail:(f>0?'Buy':'Sell')+' pressure in session data'})}else evidence.push({name:'Aggressive trade flow',vote:0,weight:0,detail:'Balanced'})}
+ if(byBids.length&&byAsks.length){const b=sumDepth(byBids),a=sumDepth(byAsks),imb=(b-a)/(b+a||1);if(Math.abs(imb)>=0.08){const v=imb>0?1:-1;score+=v*1.5;evidence.push({name:'Visible order-book depth',vote:v,weight:1.5,detail:(v>0?'Bid':'Ask')+' depth heavier'})}else evidence.push({name:'Visible order-book depth',vote:0,weight:0,detail:'Balanced'})}
+ const oiUp=(Number.isFinite(deriv.binOI)&&Number.isFinite(deriv.lastBinOI)&&deriv.binOI>deriv.lastBinOI)||(Number.isFinite(deriv.byOI)&&Number.isFinite(deriv.lastByOI)&&deriv.byOI>deriv.lastByOI);
+ const oiDown=(Number.isFinite(deriv.binOI)&&Number.isFinite(deriv.lastBinOI)&&deriv.binOI<deriv.lastBinOI)||(Number.isFinite(deriv.byOI)&&Number.isFinite(deriv.lastByOI)&&deriv.byOI<deriv.lastByOI);
+ if(oiUp&&tradeTotal>=0.02){const f=(buy-sell)/tradeTotal;if(Math.abs(f)>=0.12){const v=f>0?1:-1;score+=v;evidence.push({name:'Open interest + flow',vote:v,weight:1,detail:'OI rising alongside '+(v>0?'buy':'sell')+' pressure'})}else evidence.push({name:'Open interest',vote:0,weight:0,detail:'Rising, but trade flow is balanced'})}
+ else if(oiDown)evidence.push({name:'Open interest',vote:0,weight:0,detail:'Falling; position closing may be occurring'})
+ const funding=[deriv.binFunding,deriv.byFunding].filter(Number.isFinite);
+ if(funding.length){const avg=funding.reduce((a,b)=>a+b,0)/funding.length;if(avg>0.0003){score-=0.75;evidence.push({name:'Funding crowding',vote:-1,weight:0.75,detail:'Positive funding; long side pays'})}else if(avg< -0.0003){score+=0.75;evidence.push({name:'Funding crowding',vote:1,weight:0.75,detail:'Negative funding; short side pays'})}else evidence.push({name:'Funding',vote:0,weight:0,detail:'Near neutral'})}
+ if(optionsState&&optionsState.calls+optionsState.puts>0){const pcr=optionsState.puts/(optionsState.calls||1);if(pcr>1.2){score-=0.35;evidence.push({name:'Options put/call OI',vote:-1,weight:0.35,detail:'Put OI elevated; hedging can also explain this'})}else if(pcr<0.8){score+=0.35;evidence.push({name:'Options put/call OI',vote:1,weight:0.35,detail:'Call OI elevated; not necessarily directional'})}else evidence.push({name:'Options positioning',vote:0,weight:0,detail:'Put/call OI balanced'})}
+ const sent=readNum('sentimentValue');
+ if(Number.isFinite(sent)){if(sent<=24){score+=0.25;evidence.push({name:'Crowd sentiment',vote:1,weight:0.25,detail:'Extreme fear; weak contrarian context only'})}else if(sent>=75){score-=0.25;evidence.push({name:'Crowd sentiment',vote:-1,weight:0.25,detail:'Extreme greed; weak contrarian context only'})}else evidence.push({name:'Crowd sentiment',vote:0,weight:0,detail:'No extreme reading'})}
+ const coverage=evidence.length;
+ const maxAbs=evidence.reduce((a,e)=>a+e.weight,0);
+ const normalized=maxAbs?Math.round(Math.max(-10,Math.min(10,score/maxAbs*10))*10)/10:0;
+ $('intelScore').textContent=(normalized>0?'+':'')+fmt(normalized,1)+' / 10';
+ $('intelCoverage').textContent=coverage+' groups';
+ const positive=evidence.filter(e=>e.vote>0).length,negative=evidence.filter(e=>e.vote<0).length;
+ $('intelAgreement').textContent=positive&&negative?'Conflicting evidence':positive?'Bullish lean':negative?'Bearish lean':'No directional agreement';
+ $('intelUpdated').textContent=new Date().toLocaleTimeString();
+ let label='WATCH',cls='signal yellow',summary='Evidence is incomplete or mixed. Wait for clearer confirmation.';
+ if(coverage<3){label='WATCH · INSUFFICIENT DATA';summary='Fewer than three independent evidence groups are available. No directional opportunity is being promoted.'}
+ else if(normalized>=4&&positive>=3&&negative===0){label='POTENTIAL LONG';cls='signal green';summary='Multiple available evidence groups lean bullish. Require price confirmation and define invalidation before any paper entry.'}
+ else if(normalized<=-4&&negative>=3&&positive===0){label='POTENTIAL SHORT';cls='signal red';summary='Multiple available evidence groups lean bearish. Require price confirmation and define invalidation before any paper entry.'}
+ else if(coverage>=4&&Math.abs(normalized)<1.5){label='AVOID · NO CLEAR EDGE';summary='Available evidence is broadly neutral. Avoid forcing a trade.'}
+ $('assessment').textContent=label;$('assessment').className=cls;$('assessmentText').textContent=summary+' Score is a relative evidence balance, not a win probability.';
+ const snap={ts:Date.now(),score:normalized,coverage,label,evidence};
+ try{let h=JSON.parse(localStorage.getItem(INTEL_HISTORY_KEY)||'[]');h.push(snap);localStorage.setItem(INTEL_HISTORY_KEY,JSON.stringify(h.slice(-1000)))}catch(_){}
+}
+setInterval(updateIntelligence,5000);
+</script>
+<section class="panel" id="v10Validation" style="margin-top:12px">
+ <h2>V10 · Strategy validation lab</h2>
+ <div class="sub">Chronological holdout and rolling out-of-sample checks for the existing SMA 20/50 baseline. The strategy rules are fixed; this does not train or optimize a predictive model.</div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:12px">
+  <label class="small">Candle interval<br><select id="v10Interval"><option value="15m">15 minutes</option><option value="1h" selected>1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select></label>
+  <label class="small">Position mode<br><select id="v10Mode"><option value="both">Long + short</option><option value="long">Long only</option></select></label>
+  <label class="small">Training share (%)<br><input id="v10Train" type="number" min="50" max="85" value="70" step="5"></label>
+  <label class="small">Fee per side (%)<br><input id="v10Fee" type="number" min="0" max="1" value="0.04" step="0.01"></label>
+  <label class="small">Slippage per side (%)<br><input id="v10Slip" type="number" min="0" max="1" value="0.02" step="0.01"></label>
+ </div>
+ <div class="actions"><button id="v10Run">Run validation</button><span class="sub" id="v10Status">Ready · downloads up to 1,000 recent candles</span></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:12px">
+  <div><div class="muted small">Training return</div><div class="metric mono" id="v10TrainRet">—</div></div>
+  <div><div class="muted small">Out-of-sample return</div><div class="metric mono" id="v10TestRet">—</div></div>
+  <div><div class="muted small">OOS win rate</div><div class="metric mono" id="v10Win">—</div></div>
+  <div><div class="muted small">OOS profit factor</div><div class="metric mono" id="v10PF">—</div></div>
+  <div><div class="muted small">OOS max drawdown</div><div class="metric mono" id="v10DD">—</div></div>
+  <div><div class="muted small">OOS trades</div><div class="metric mono" id="v10Trades">—</div></div>
+ </div>
+ <div class="notice" id="v10Summary">Validation protocol: earliest data is the training period; latest data is held out chronologically. No random shuffle. Signals use completed candle closes and execute at the next candle open. Fees and slippage are charged on both sides.</div>
+ <div style="overflow:auto;margin-top:10px"><table class="table"><thead><tr><th>Out-of-sample window</th><th>Return</th><th>Trades</th><th>Win rate</th><th>Max drawdown</th></tr></thead><tbody id="v10Folds"><tr><td colspan="5" class="empty">Run validation to see rolling windows.</td></tr></tbody></table></div>
+ <div class="notice">Interpretation: a profitable training result with a weak or negative holdout result suggests overfitting or regime sensitivity. A good result over one recent sample is not proof of an edge. This test still excludes funding, liquidation, order-book execution, partial fills and the full eight-force signal history. Paper research only.</div>
+</section>
+<style>#v10Validation select,#v10Validation input{background:#111c30;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;margin-top:5px;width:100%;box-sizing:border-box}#v10Validation label{display:block}</style>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id), nfmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+ const sma=(a,i,p)=>{let z=0;for(let j=i-p+1;j<=i;j++)z+=a[j];return z/p};
+ async function candles(interval){
+  const urls=[`https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`,`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`];let last;
+  for(const u of urls){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const a=await r.json();if(!Array.isArray(a)||a.length<120)throw Error('At least 120 candles are required');return a.map(k=>({t:+k[0],o:+k[1],c:+k[4]}));}catch(e){last=e}}
+  throw last||Error('Historical candle request failed');
+ }
+ function evaluate(a,start,end,mode,feePct,slipPct){
+  const close=a.map(x=>x.c),fee=feePct/100,slip=slipPct/100;let side=0,entry=0,curve=1,peak=1,dd=0,w=0,gw=0,gl=0,tr=[];
+  // Start at max(start, 50) so indicators have enough prior candles; execute at next candle open.
+  for(let i=Math.max(50,start);i<end-1;i++){
+   const f=sma(close,i,20),s=sma(close,i,50),pf=sma(close,i-1,20),ps=sma(close,i-1,50);let want=side;
+   if(pf<=ps&&f>s)want=1;else if(pf>=ps&&f<s)want=mode==='both'?-1:0;if(mode==='long'&&want<0)want=0;
+   if(want!==side){const px=a[i+1].o;
+    if(side){const ex=px*(side>0?1-slip:1+slip),gross=(ex-entry)/entry*side,net=gross-2*fee;curve*=Math.max(0,1+net);tr.push(net);if(net>0){w++;gw+=net}else gl+=Math.abs(net);side=0;}
+    if(want){entry=px*(want>0?1+slip:1-slip);side=want;}
+   }
+   peak=Math.max(peak,curve);dd=Math.max(dd,(peak-curve)/peak);
+  }
+  if(side&&end>start){const px=a[end-1].c,ex=px*(side>0?1-slip:1+slip),net=(ex-entry)/entry*side-2*fee;curve*=Math.max(0,1+net);tr.push(net);if(net>0){w++;gw+=net}else gl+=Math.abs(net);peak=Math.max(peak,curve);dd=Math.max(dd,(peak-curve)/peak);}
+  return {ret:(curve-1)*100,win:tr.length?w/tr.length*100:0,pf:gl?gw/gl:(gw?Infinity:0),dd:dd*100,count:tr.length};
+ }
+ el('v10Run').addEventListener('click',async()=>{
+  const b=el('v10Run');b.disabled=true;el('v10Status').textContent='Downloading candles and running chronological validation…';
+  try{
+   const a=await candles(el('v10Interval').value),share=Number(el('v10Train').value),fee=Number(el('v10Fee').value),slip=Number(el('v10Slip').value),mode=el('v10Mode').value;
+   if(!Number.isFinite(share)||share<50||share>85||!Number.isFinite(fee)||fee<0||fee>1||!Number.isFinite(slip)||slip<0||slip>1)throw Error('Use training share 50–85%, fee and slippage 0–1%.');
+   const split=Math.floor(a.length*share/100);if(split<60||a.length-split<30)throw Error('Not enough candles in training or test segment.');
+   const tr=evaluate(a,50,split,mode,fee,slip),te=evaluate(a,split,a.length,mode,fee,slip);
+   const put=(id,v)=>el(id).textContent=v;put('v10TrainRet',(tr.ret>=0?'+':'')+nfmt(tr.ret)+'%');put('v10TestRet',(te.ret>=0?'+':'')+nfmt(te.ret)+'%');put('v10Win',nfmt(te.win)+'%');put('v10PF',Number.isFinite(te.pf)?nfmt(te.pf):'∞');put('v10DD',nfmt(te.dd)+'%');put('v10Trades',String(te.count));
+   // Three consecutive, non-overlapping windows inside the held-out period.
+   const folds=[],testLen=a.length-split;for(let k=0;k<3;k++){const st=split+Math.floor(testLen*k/3),en=split+Math.floor(testLen*(k+1)/3);if(en-st>=10)folds.push({k:k+1,r:evaluate(a,st,en,mode,fee,slip),st,en});}
+   el('v10Folds').innerHTML=folds.map(x=>`<tr><td>${new Date(a[x.st].t).toLocaleDateString()} – ${new Date(a[x.en-1].t).toLocaleDateString()}</td><td class="${x.r.ret>=0?'green':'red'}">${x.r.ret>=0?'+':''}${nfmt(x.r.ret)}%</td><td>${x.r.count}</td><td>${nfmt(x.r.win)}%</td><td>${nfmt(x.r.dd)}%</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Not enough data for rolling windows.</td></tr>';
+   const verdict=te.ret>0&&te.pf>1?'Holdout was positive in this sample, but needs more periods and realistic execution tests.':te.ret<=0?'Holdout was not profitable in this sample; do not treat the training result as evidence of a robust edge.':'Holdout profit factor did not establish a strong edge.';
+   el('v10Summary').textContent=`${a.length} candles · ${new Date(a[0].t).toLocaleDateString()} to ${new Date(a[a.length-1].t).toLocaleDateString()} · ${share}% chronological training / ${100-share}% untouched holdout · SMA 20/50 fixed · ${mode==='both'?'long + short':'long only'} · ${fee}% fee and ${slip}% slippage per side. ${verdict} Rolling rows divide the holdout into three consecutive windows.`;
+   el('v10Status').textContent=`Validation complete · ${split} training candles · ${a.length-split} holdout candles`;
+  }catch(e){el('v10Status').textContent='Validation failed: '+e.message;}
+  finally{b.disabled=false;}
+ });
+})();
+</script>
+
+
+<section class="panel" id="v11Database" style="margin-top:18px">
+ <div class="section-head"><div><div class="eyebrow">V11 · DATA FOUNDATION</div><h2>Historical market intelligence database</h2><p class="muted">Capture the readings this dashboard actually receives, with timestamps, in this browser.</p></div><span class="pill">Local IndexedDB</span></div>
+ <div class="grid metrics">
+  <div><div class="muted small">Saved snapshots</div><div class="metric mono" id="v11Count">0</div></div>
+  <div><div class="muted small">First capture</div><div class="metric mono" id="v11First">—</div></div>
+  <div><div class="muted small">Latest capture</div><div class="metric mono" id="v11Latest">—</div></div>
+  <div><div class="muted small">Storage status</div><div class="metric mono" id="v11State">Opening…</div></div>
+ </div>
+ <div class="actions" style="margin-top:12px;flex-wrap:wrap">
+  <button id="v11Capture">Capture snapshot now</button>
+  <button class="secondary" id="v11Export">Export CSV</button>
+  <button class="secondary" id="v11Refresh">Refresh database stats</button>
+  <button class="danger" id="v11Clear">Clear local history</button>
+ </div>
+ <div class="notice" id="v11Message" style="margin-top:10px">Automatic capture starts when this page is open and attempts one snapshot per minute. Historical data is not backfilled: collection begins from the first successful capture. Keep this page open to build your dataset.</div>
+ <div style="overflow:auto;margin-top:12px"><table class="table"><thead><tr><th>Captured at</th><th>BTC price</th><th>Spread</th><th>Binance OI</th><th>Bybit OI</th><th>Funding</th><th>Fear & Greed</th><th>Options IV</th></tr></thead><tbody id="v11Rows"><tr><td colspan="8" class="empty">No snapshots captured yet.</td></tr></tbody></table></div>
+ <p class="muted small" style="margin-top:10px">Important: this stores visible dashboard readings, not raw exchange event streams. Missing, stale or unavailable fields are recorded as blank. Data stays in this browser profile; clearing browser site data may erase it. CSV export is recommended for backups.</p>
+</section>
+<style>#v11Database .metric{font-size:16px}#v11Database button.danger{background:#7f1d1d;color:#fff}#v11Database button.secondary{background:#24334c;color:var(--text)}</style>
+<script>
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const DB='btcMarketIntelligenceHistory', STORE='snapshots', VERSION=1;
+ let db=null, timer=null;
+ const fields=[['price','BTC price'],['spread','Spread'],['binOI','Binance OI'],['byOI','Bybit OI'],['funding','Funding'],['longLiq','Long liquidations'],['shortLiq','Short liquidations'],['macroFed','Fed rate'],['macro10y','US 10Y yield'],['macroInfl','Inflation expectations'],['macroUsd','Dollar index'],['etfFlow','ETF flow'],['chainMempoolSize','Mempool size'],['chainHashrate','Hashrate'],['optOI','Options OI'],['optIV','Options IV'],['optIVDiff','Put/call IV difference'],['fearGreed','Fear & Greed'],['cvd','CVD']];
+ const read=id=>{const e=$(id);if(!e)return '';const t=(e.innerText||e.textContent||'').trim();return (!t||t==='—'||t==='-'||/loading|connecting|unavailable|error/i.test(t))?'':t;};
+ const openDB=()=>new Promise((resolve,reject)=>{if(!('indexedDB'in window)){reject(Error('This browser does not support IndexedDB.'));return;}const req=indexedDB.open(DB,VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const st=d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});st.createIndex('capturedAt','capturedAt',{unique:false});}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('Could not open local database.'));});
+ const tx=(mode,fn)=>new Promise((resolve,reject)=>{try{const t=db.transaction(STORE,mode),st=t.objectStore(STORE),r=fn(st);t.oncomplete=()=>resolve(r&&r.result);t.onerror=()=>reject(t.error||Error('Database transaction failed.'));t.onabort=()=>reject(t.error||Error('Database transaction aborted.'));}catch(e){reject(e);}});
+ const all=()=>new Promise((resolve,reject)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});
+ const capture=async()=>{const values={};for(const [id] of fields)values[id]=read(id);const usable=values.price||values.binOI||values.byOI||values.funding||values.fearGreed||values.optIV;if(!usable){$('v11Message').textContent='No usable readings yet. Wait for live feeds to load, then try again.';return;}const row={capturedAt:Date.now(),exchange:'Binance + Bybit',symbol:'BTCUSDT',values};await tx('readwrite',st=>st.add(row));$('v11Message').textContent='Snapshot saved at '+new Date(row.capturedAt).toLocaleString()+'.';await refresh();};
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const refresh=async()=>{const rows=await all();rows.sort((a,b)=>a.capturedAt-b.capturedAt);$('v11Count').textContent=rows.length.toLocaleString();$('v11First').textContent=rows.length?new Date(rows[0].capturedAt).toLocaleDateString():'—';$('v11Latest').textContent=rows.length?new Date(rows[rows.length-1].capturedAt).toLocaleTimeString():'—';$('v11State').textContent='Ready';const recent=rows.slice(-12).reverse();$('v11Rows').innerHTML=recent.length?recent.map(r=>`<tr><td>${esc(new Date(r.capturedAt).toLocaleString())}</td><td>${esc(r.values.price||'—')}</td><td>${esc(r.values.spread||'—')}</td><td>${esc(r.values.binOI||'—')}</td><td>${esc(r.values.byOI||'—')}</td><td>${esc(r.values.funding||'—')}</td><td>${esc(r.values.fearGreed||'—')}</td><td>${esc(r.values.optIV||'—')}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No snapshots captured yet.</td></tr>';};
+ const csv=async()=>{const rows=(await all()).sort((a,b)=>a.capturedAt-b.capturedAt);if(!rows.length){$('v11Message').textContent='Nothing to export yet.';return;}const cols=['capturedAt','symbol',...fields.map(x=>x[0])];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const lines=[cols.join(','),...rows.map(r=>[new Date(r.capturedAt).toISOString(),r.symbol,...fields.map(([id])=>r.values[id]||'')].map(q).join(','))];const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='btc-market-intelligence-history.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);$('v11Message').textContent=`Exported ${rows.length} snapshots to CSV.`;};
+ const start=async()=>{try{db=await openDB();$('v11State').textContent='Ready';await refresh();$('v11Capture').addEventListener('click',()=>capture().catch(e=>$('v11Message').textContent=e.message));$('v11Export').addEventListener('click',()=>csv().catch(e=>$('v11Message').textContent=e.message));$('v11Refresh').addEventListener('click',()=>refresh().catch(e=>$('v11Message').textContent=e.message));$('v11Clear').addEventListener('click',async()=>{if(!confirm('Delete all locally saved BTC intelligence snapshots? Export a CSV first if you need a backup.'))return;await tx('readwrite',st=>st.clear());$('v11Message').textContent='Local history cleared.';await refresh();});$('v11Capture').disabled=false;await capture();timer=setInterval(()=>capture().catch(e=>$('v11Message').textContent='Auto-capture error: '+e.message),60000);}catch(e){$('v11State').textContent='Unavailable';$('v11Message').textContent='Local database could not start: '+e.message+'. Try Chrome with site storage enabled.';$('v11Capture').disabled=true;$('v11Export').disabled=true;}};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db)capture().catch(()=>{});});window.addEventListener('beforeunload',()=>{if(timer)clearInterval(timer);if(db)db.close();});start();
+})();
+</script>
+
+
+<section class="panel" id="v12Backtest" style="margin-top:18px">
+ <div class="section-head"><div><div class="eyebrow">V12 · OPPORTUNITY SCANNER RESEARCH</div><h2>Historical opportunity scanner backtest</h2><p class="muted">Tests simple, transparent signals against later saved BTC snapshots. It does not fabricate missing history.</p></div><span class="pill">Paper research only</span></div>
+ <div class="grid metrics">
+  <div><div class="muted small">Usable snapshots</div><div class="metric mono" id="v12Rows">—</div></div>
+  <div><div class="muted small">Tested signals</div><div class="metric mono" id="v12Trades">—</div></div>
+  <div><div class="muted small">Win rate</div><div class="metric mono" id="v12Win">—</div></div>
+  <div><div class="muted small">Net return</div><div class="metric mono" id="v12Return">—</div></div>
+ </div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">
+  <label class="small">Forward holding horizon<select id="v12Horizon"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>60 minutes</option><option value="240">4 hours</option></select></label>
+  <label class="small">Minimum evidence agreement<select id="v12Agreement"><option value="2" selected>2 of 3 signals</option><option value="3">3 of 3 signals</option></select></label>
+  <label class="small">Round-trip costs (%)<input id="v12Costs" type="number" min="0" max="2" step="0.01" value="0.12"></label>
+  <label class="small">Minimum move threshold (%)<input id="v12Threshold" type="number" min="0" max="5" step="0.01" value="0.05"></label>
+ </div>
+ <div class="actions" style="margin-top:12px;flex-wrap:wrap"><button id="v12Run">Run opportunity backtest</button><button class="secondary" id="v12Export" disabled>Export tested signals CSV</button></div>
+ <div class="notice" id="v12Status" style="margin-top:10px">Waiting for local V11 snapshots. Keep the dashboard open to collect data. A valid test needs enough snapshots both before and after each signal.</div>
+ <div class="grid metrics" style="margin-top:12px">
+  <div><div class="muted small">Long signals</div><div class="metric mono" id="v12Long">—</div></div>
+  <div><div class="muted small">Short signals</div><div class="metric mono" id="v12Short">—</div></div>
+  <div><div class="muted small">Profit factor</div><div class="metric mono" id="v12PF">—</div></div>
+  <div><div class="muted small">Max drawdown</div><div class="metric mono" id="v12DD">—</div></div>
+ </div>
+ <div style="overflow:auto;margin-top:12px"><table class="table"><thead><tr><th>Signal time</th><th>Side</th><th>Entry</th><th>Exit</th><th>Gross move</th><th>Net move</th><th>Evidence</th></tr></thead><tbody id="v12History"><tr><td colspan="7" class="empty">Run the test after collecting enough data.</td></tr></tbody></table></div>
+ <p class="muted small" style="margin-top:10px">Method: compares 10-minute price momentum, open-interest change and CVD change; takes a simulated LONG or SHORT when the selected number agree. Exit uses the first stored snapshot at or after the chosen horizon, within a tolerance. Costs are a user-entered round-trip assumption. This is a research baseline, not the full eight-force engine; it excludes funding payments, order-book execution, liquidation prices and slippage variability. Snapshot gaps can reduce the sample.</p>
+</section>
+<style>#v12Backtest .metric{font-size:16px}#v12Backtest select,#v12Backtest input{width:100%;margin-top:5px;background:#111c2d;color:var(--text);border:1px solid #34445d;border-radius:8px;padding:9px}#v12Backtest .actions button:disabled{opacity:.45;cursor:not-allowed}</style>
+<script>
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id); let lastTrades=[];
+ const openDB=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('btcMarketIntelligenceHistory',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('Could not open V11 database.'));});
+ const getRows=db=>new Promise((resolve,reject)=>{const r=db.transaction('snapshots','readonly').objectStore('snapshots').getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});
+ const num=v=>{if(v===null||v===undefined||v==='')return null;let s=String(v).replace(/,/g,'').trim();if(!s||/—|\b(n\/a|loading|unavailable)\b/i.test(s))return null;let mult=1;if(/\bK\b/i.test(s))mult=1e3;if(/\bM\b/i.test(s))mult=1e6;if(/\bB\b/i.test(s))mult=1e9;const m=s.match(/[-+]?(?:\d+\.?\d*|\.\d+)/);if(!m)return null;let x=Number(m[0])*mult;if(/%/.test(s))x/=100;return Number.isFinite(x)?x:null;};
+ const closest=(rows,ts,maxDiff)=>{let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid].capturedAt<ts)lo=mid+1;else hi=mid;}if(lo>=rows.length)return null;const r=rows[lo];return r.capturedAt-ts<=maxDiff?r:null;};
+ const pct=(a,b)=>a&&b!==null?((a/b)-1)*100:null;
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const run=async()=>{
+  $('v12Status').textContent='Loading local historical snapshots…';$('v12Export').disabled=true;
+  let db;try{db=await openDB();const raw=await getRows(db);db.close();const rows=raw.filter(r=>r&&r.values&&Number.isFinite(r.capturedAt)).sort((a,b)=>a.capturedAt-b.capturedAt);$('v12Rows').textContent=rows.length.toLocaleString();
+   if(rows.length<20){$('v12Status').textContent=`Only ${rows.length} snapshots found. Collect more data; at least 20 are needed for a preliminary test, and substantially more are recommended.`;return;}
+   const horizon=Number($('v12Horizon').value),agreement=Number($('v12Agreement').value),cost=Number($('v12Costs').value),threshold=Number($('v12Threshold').value);if(!Number.isFinite(cost)||cost<0||cost>2||!Number.isFinite(threshold)||threshold<0)throw Error('Check costs and threshold values.');
+   const horizonMs=horizon*60000,lookbackMs=10*60000,tolerance=Math.max(3*60000,horizonMs*.35),trades=[];
+   for(let i=0;i<rows.length;i++){
+    const cur=rows[i],price=num(cur.values.price);if(!price||price<=0)continue;
+    const past=closest(rows,cur.capturedAt-lookbackMs,Math.max(2*60000,lookbackMs*.35));if(!past||past.id===cur.id)continue;
+    const pastPrice=num(past.values.price),oiNow=num(cur.values.binOI),oiPast=num(past.values.binOI),cvdNow=num(cur.values.cvd),cvdPast=num(past.values.cvd);if(!pastPrice)continue;
+    const mom=pct(price,pastPrice),oiCh=oiNow!==null&&oiPast!==null&&oiPast!==0?((oiNow/oiPast)-1)*100:null,cvdCh=cvdNow!==null&&cvdPast!==null?cvdNow-cvdPast:null;
+    const votes=[];if(mom!==null&&Math.abs(mom)>=threshold)votes.push(Math.sign(mom));if(oiCh!==null&&Math.abs(oiCh)>=0.01&&mom!==null&&Math.abs(mom)>=threshold)votes.push(Math.sign(mom));if(cvdCh!==null&&cvdCh!==0)votes.push(Math.sign(cvdCh));
+    if(votes.length<agreement)continue;const sum=votes.reduce((a,b)=>a+b,0),side=sum>=agreement?'LONG':sum<=-agreement?'SHORT':null;if(!side)continue;
+    const future=closest(rows,cur.capturedAt+horizonMs,tolerance);if(!future)continue;const exit=num(future.values.price);if(!exit||exit<=0)continue;
+    const gross=(exit/price-1)*100*(side==='LONG'?1:-1),net=gross-cost;trades.push({time:cur.capturedAt,side,entry:price,exit,gross,net,evidence:`Momentum ${mom?.toFixed(3)??'n/a'}%; OI ${oiCh?.toFixed(3)??'n/a'}%; CVD Δ ${cvdCh?.toFixed(2)??'n/a'}`});
+   }
+   lastTrades=trades;$('v12Trades').textContent=trades.length.toLocaleString();$('v12Long').textContent=trades.filter(t=>t.side==='LONG').length;$('v12Short').textContent=trades.filter(t=>t.side==='SHORT').length;
+   if(!trades.length){['v12Win','v12Return','v12PF','v12DD'].forEach(id=>$(id).textContent='—');$('v12History').innerHTML='<tr><td colspan="7" class="empty">No valid signals with matching future snapshots. Keep collecting data or try a longer horizon.</td></tr>';$('v12Status').textContent='No valid signals could be tested. Missing OI/CVD readings or gaps in the snapshot history may be responsible.';return;}
+   const wins=trades.filter(t=>t.net>0),grossWin=wins.reduce((a,t)=>a+t.net,0),grossLoss=-trades.filter(t=>t.net<0).reduce((a,t)=>a+t.net,0),sum=trades.reduce((a,t)=>a+t.net,0);let eq=0,peak=0,maxDD=0;for(const t of trades){eq+=t.net;peak=Math.max(peak,eq);maxDD=Math.max(maxDD,peak-eq);}const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);
+   $('v12Win').textContent=(wins.length/trades.length*100).toFixed(1)+'%';$('v12Return').textContent=sum.toFixed(2)+'%';$('v12PF').textContent=Number.isFinite(pf)?pf.toFixed(2):'∞';$('v12DD').textContent=maxDD.toFixed(2)+'%';
+   $('v12History').innerHTML=trades.slice(-30).reverse().map(t=>`<tr><td>${esc(new Date(t.time).toLocaleString())}</td><td>${t.side}</td><td>${t.entry.toFixed(2)}</td><td>${t.exit.toFixed(2)}</td><td>${t.gross.toFixed(3)}%</td><td>${t.net.toFixed(3)}%</td><td>${esc(t.evidence)}</td></tr>`).join('');$('v12Export').disabled=false;$('v12Status').textContent=`Tested ${trades.length} signals over ${horizon} minutes each. This is a preliminary historical simulation, not proof of future profitability. Data window: ${new Date(rows[0].capturedAt).toLocaleString()} to ${new Date(rows.at(-1).capturedAt).toLocaleString()}.`;
+  }catch(e){if(db)db.close();$('v12Status').textContent='Backtest could not run: '+e.message;}
+ };
+ $('v12Run').addEventListener('click',run);
+ $('v12Export').addEventListener('click',()=>{if(!lastTrades.length)return;const cols=['time','side','entry','exit','grossPct','netPct','evidence'],q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',lines=[cols.join(','),...lastTrades.map(t=>[new Date(t.time).toISOString(),t.side,t.entry,t.exit,t.gross,t.net,t.evidence].map(q).join(','))];const a=document.createElement('a'),u=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.href=u;a.download='btc-opportunity-backtest-v12.csv';a.click();URL.revokeObjectURL(u);});
+})();
+</script>
+
+
+<section class="panel" id="v13Ranking" style="margin-top:18px">
+ <div class="section-head"><div><div class="eyebrow">V13 · OPPORTUNITY RANKING ENGINE</div><h2>Ranked BTC scenarios</h2><p class="muted">Ranks the current LONG and SHORT scenarios using the existing V8 evidence engine. It does not scan other coins or predict a guaranteed outcome.</p></div><span class="pill">BTCUSDT · Paper only</span></div>
+ <div class="grid metrics" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">
+  <div><div class="muted small">Top-ranked scenario</div><div class="metric" id="v13Best">WAIT</div></div>
+  <div><div class="muted small">Evidence groups</div><div class="metric mono" id="v13Coverage">0</div></div>
+  <div><div class="muted small">Bullish evidence votes</div><div class="metric mono green" id="v13Bull">0</div></div>
+  <div><div class="muted small">Bearish evidence votes</div><div class="metric mono red" id="v13Bear">0</div></div>
+ </div>
+ <div class="two" style="margin-top:12px">
+  <div class="panel" style="background:#101d2d">
+   <div class="module"><b>LONG scenario</b><span class="tag" id="v13LongTag">Not ranked</span></div>
+   <div class="metric mono green" id="v13LongScore">— / 100</div>
+   <div class="bar"><i id="v13LongBar" style="width:0;background:var(--green)"></i></div>
+   <div class="sub" id="v13LongReason">Waiting for enough live evidence.</div>
+  </div>
+  <div class="panel" style="background:#101d2d">
+   <div class="module"><b>SHORT scenario</b><span class="tag" id="v13ShortTag">Not ranked</span></div>
+   <div class="metric mono red" id="v13ShortScore">— / 100</div>
+   <div class="bar"><i id="v13ShortBar" style="width:0;background:var(--red)"></i></div>
+   <div class="sub" id="v13ShortReason">Waiting for enough live evidence.</div>
+  </div>
+ </div>
+ <h3 style="font-size:13px;margin:16px 0 8px">Evidence availability</h3>
+ <div id="v13Evidence"></div>
+ <div class="notice" id="v13Conclusion">Waiting for the V8 evidence engine. Scores are relative ranking points, not probabilities or expected returns. Missing feeds are not treated as neutral.</div>
+ <div class="actions" style="margin-top:10px"><button id="v13Refresh">Refresh ranking</button></div>
+ <p class="muted small" style="margin-top:10px">Method: the ranking transforms the V8 normalized evidence score into two opposing relative scores. The V8 evidence list supplies bullish/bearish vote counts. Macro, ETF/CFTC and on-chain network readings are shown as coverage/context only unless the V8 engine explicitly incorporates them. Market-maker private inventory and hidden orders are not observable from these feeds. This is not machine learning and is not a probability of profit.</p>
+</section>
+<style>
+#v13Ranking .metric{font-size:19px}#v13Ranking .evidence-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}#v13Ranking .evidence-row:last-child{border:0}#v13Ranking .evidence-state{color:var(--muted);text-align:right}
+</style>
+<script>
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const readText=id=>($(id)?.textContent||'').trim();
+ const number=id=>{const t=readText(id);if(!t||t==='—'||/waiting|loading|unavailable|not available/i.test(t))return null;const m=t.replace(/,/g,'').match(/[-+]?(?:\d+\.?\d*|\.\d+)/);return m?Number(m[0]):null;};
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const row=(name,state,detail='')=>`<div class="evidence-row"><b>${name}</b><span class="evidence-state">${state}${detail?' · '+detail:''}</span></div>`;
+ function update(){
+  let history=[];try{history=JSON.parse(localStorage.getItem('btc_mi_intelligence_history_v8')||'[]');if(!Array.isArray(history))history=[];}catch(_){history=[];}
+  const latest=history.length?history[history.length-1]:null;
+  const score=latest&&Number.isFinite(Number(latest.score))?Number(latest.score):number('intelScore');
+  const evidence=latest&&Array.isArray(latest.evidence)?latest.evidence:[];
+  const coverage=latest&&Number.isFinite(Number(latest.coverage))?Number(latest.coverage):number('intelCoverage');
+  const bull=evidence.filter(e=>Number(e.vote)>0).length;
+  const bear=evidence.filter(e=>Number(e.vote)<0).length;
+  $('v13Coverage').textContent=coverage===null?'0':String(coverage);
+  $('v13Bull').textContent=String(bull);$('v13Bear').textContent=String(bear);
+  if(score===null){$('v13Best').textContent='WAIT';$('v13LongScore').textContent='— / 100';$('v13ShortScore').textContent='— / 100';$('v13Conclusion').textContent='No valid V8 score is available yet. Wait for live feeds and a fresh assessment.';return;}
+  const longScore=Math.round(clamp(50+score*5,0,100));
+  const shortScore=Math.round(clamp(50-score*5,0,100));
+  $('v13LongScore').textContent=longScore+' / 100';$('v13ShortScore').textContent=shortScore+' / 100';
+  $('v13LongBar').style.width=longScore+'%';$('v13ShortBar').style.width=shortScore+'%';
+  const enough=(coverage??0)>=3;
+  let best='WATCH',why='Evidence is incomplete or mixed. Keep both scenarios on watch.';
+  if(enough&&score>=4&&bull>=3&&bear===0){best='LONG';why='Several available V8 evidence groups lean bullish with no bearish vote in the current evidence set. Wait for price confirmation and define invalidation.';}
+  else if(enough&&score<=-4&&bear>=3&&bull===0){best='SHORT';why='Several available V8 evidence groups lean bearish with no bullish vote in the current evidence set. Wait for price confirmation and define invalidation.';}
+  else if(enough&&Math.abs(score)<1.5){best='AVOID';why='Available evidence is close to neutral. There is no clear directional edge to rank.';}
+  $('v13Best').textContent=best;
+  $('v13LongTag').textContent=longScore>shortScore?'Higher relative rank':'Lower relative rank';
+  $('v13ShortTag').textContent=shortScore>longScore?'Higher relative rank':'Lower relative rank';
+  $('v13LongReason').textContent=`${bull} bullish vote(s), ${bear} bearish vote(s). ${longScore>shortScore?'Ranks ahead of SHORT.':'Does not currently rank ahead of SHORT.'}`;
+  $('v13ShortReason').textContent=`${bear} bearish vote(s), ${bull} bullish vote(s). ${shortScore>longScore?'Ranks ahead of LONG.':'Does not currently rank ahead of LONG.'}`;
+  const price=number('price'),flow=readText('flowSignal'),imb=number('imbalance'),oiB=number('binOI'),oiY=number('byOI'),fund=number('funding'),pcr=number('optPCR'),iv=number('optIV'),sent=number('sentimentValue');
+  const macro=[number('macroFed'),number('macro10y'),number('macroInfl'),number('macroUsd')].filter(v=>v!==null).length;
+  const etf=number('etfFlow'),chain=readText('mempoolStatus');
+  let html='';
+  html+=row('Spot / price',price!==null?'Available':'Missing',price!==null?'BTC '+price.toLocaleString():'No current price');
+  html+=row('Liquidity & order flow',(!/waiting|loading/i.test(flow)&&imb!==null)?'Partial live evidence':'Partial / missing',flow+(imb!==null?' · imbalance '+imb:'') );
+  html+=row('Derivatives',(oiB!==null||oiY!==null||fund!==null)?'Available':'Missing',(oiB!==null?'Binance OI ':'')+(oiY!==null?'Bybit OI ':'')+(fund!==null?'Funding':'') );
+  html+=row('Macro context',macro>=2?'Context available':'Limited context',macro+'/4 macro series');
+  html+=row('Institutional context',etf!==null?'Daily ETF flow available':'Not yet available',etf!==null?'Latest displayed net flow':'CFTC is weekly; not an intraday signal');
+  html+=row('On-chain network',chain&&!/loading|—/i.test(chain)?'Network feed status visible':'Missing',chain||'No network status');
+  html+=row('Options',(pcr!==null||iv!==null)?'Available':'Missing',(pcr!==null?'Put/call '+pcr.toFixed(2)+' ':'')+(iv!==null?'IV '+iv.toFixed(1):''));
+  html+=row('Market psychology',sent!==null?'Available':'Missing',sent!==null?'Fear & Greed '+sent+'/100':'No sentiment reading');
+  html+=row('Market-maker private activity','Not observable','Public feeds cannot reveal private inventory or hidden intent');
+  $('v13Evidence').innerHTML=html;
+  $('v13Conclusion').textContent=best+' · '+why+' Relative scores: LONG '+longScore+'/100, SHORT '+shortScore+'/100. These are ranking points derived from V8, not probabilities, confidence intervals or expected returns. '+(coverage??0)+' evidence groups are represented in V8; macro, institutional and network context may be displayed without affecting the directional score.';
+ }
+ $('v13Refresh').addEventListener('click',update);update();setInterval(update,5000);
+})();
+</script>
+
+</body></html>
